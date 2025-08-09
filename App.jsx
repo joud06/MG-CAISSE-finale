@@ -1,0 +1,1 @@
+import React from 'react'; export default function App(){ return <div style={{padding:20}}>MG-CAISSE-finale - Demo. Please run supabase_schema.sql in Supabase and set .env.production variables.</div> }

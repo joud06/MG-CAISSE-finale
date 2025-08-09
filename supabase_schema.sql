@@ -1,0 +1,20 @@
+-- MG-CAISSE production schema (super-admin UID mapped)
+create table if not exists commerces (id text primary key, name text not null, address text, phone text, tax_id text, logo_url text, created_at timestamptz default now());
+create table if not exists products (id text primary key, commerce_id text references commerces(id) on delete cascade, name text not null, price numeric not null, category text, stock integer default 0, created_at timestamptz default now());
+create table if not exists customers (id text primary key, commerce_id text references commerces(id) on delete cascade, name text, phone text, points integer default 0, created_at timestamptz default now());
+create table if not exists orders (id text primary key, commerce_id text references commerces(id) on delete cascade, customer_id text references customers(id), items jsonb, subtotal numeric, tax numeric, total numeric, payment_method text, created_at timestamptz default now());
+create table if not exists tickets (id text primary key, commerce_id text, cashier_id text, order_id text, payload jsonb, total numeric, payment_method text, created_at timestamptz default now());
+create table if not exists user_commerces (user_id text primary key, commerce_id text references commerces(id));
+insert into commerces (id,name,address,phone,tax_id,logo_url) values ('demo_cafe','Café Tunisien Démo','Avenue Habib Bourguiba, Tunis','71 111 111','MF100001',''),('demo_epicerie','Épicerie Locale Démo','Rue principale, Sfax','71 222 222','MF100002',''),('demo_restaurant','Restaurant Demo','Zone Touristique, Sousse','71 333 333','MF100003','') ON CONFLICT DO NOTHING;
+insert into products (id,commerce_id,name,price,category,stock) values ('c1','demo_cafe','Café Turc',1.500,'Boissons chaudes',200),('c2','demo_cafe','Cappuccino',2.500,'Boissons chaudes',150),('e1','demo_epicerie','Pommes (kg)',3.500,'Fruits',80),('r1','demo_restaurant','Couscous Royal',20.000,'Plats',40) ON CONFLICT DO NOTHING;
+insert into customers (id,commerce_id,name,phone,points) values ('cust1','demo_cafe','Ahmed','+21620000001',120) ON CONFLICT DO NOTHING;
+insert into orders (id,commerce_id,customer_id,items,subtotal,tax,total,payment_method,created_at) values ('o1','demo_cafe','cust1','[{"name":"Café Turc","qty":2,"price":1.5}]',3.0,0.57,3.57,'Espèces',now() - interval '1 day') ON CONFLICT DO NOTHING;
+alter table products enable row level security;
+create policy products_isolation on products for all using ( exists (select 1 from public.user_commerces uc where uc.user_id = auth.uid() and uc.commerce_id = products.commerce_id) );
+alter table customers enable row level security;
+create policy customers_isolation on customers for all using ( exists (select 1 from public.user_commerces uc where uc.user_id = auth.uid() and uc.commerce_id = customers.commerce_id) );
+alter table orders enable row level security;
+create policy orders_isolation on orders for all using ( exists (select 1 from public.user_commerces uc where uc.user_id = auth.uid() and uc.commerce_id = orders.commerce_id) );
+alter table tickets enable row level security;
+create policy tickets_isolation on tickets for all using ( exists (select 1 from public.user_commerces uc where uc.user_id = auth.uid() and uc.commerce_id = tickets.commerce_id) );
+insert into user_commerces (user_id, commerce_id) select '5c8eae82-041a-4ecb-84e9-c5f96e00475f', id from commerces on conflict do nothing;
